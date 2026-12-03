@@ -368,3 +368,56 @@ describe('SoundDesigner onChange callback', () => {
     expect(sd.getConfig().oscillators[0].type).toBe('sine')
   })
 })
+
+// ─── setAutomatedValue ────────────────────────────────────────────────────────
+
+describe('SoundDesigner setAutomatedValue', () => {
+  it('updates config and mirrors the oscillator detune slider', () => {
+    const sd = makeSD()
+    sd.setAutomatedValue('osc1-detune', 42)
+    expect(sd.getConfig().oscillators[0].detune).toBe(42)
+    const slider = sd['container'].querySelector<HTMLInputElement>(
+      '[data-action="osc-detune"][data-index="0"]',
+    )!
+    expect(slider.value).toBe('42')
+  })
+
+  it('updates an envelope param and mirrors both its slider and number input', () => {
+    const sd = makeSD()
+    sd.setAutomatedValue('env-release', 1.5)
+    expect(sd.getConfig().envelope.release).toBeCloseTo(1.5)
+    const range = sd['container'].querySelector<HTMLInputElement>(
+      '[data-action="env-range"][data-param="release"]',
+    )!
+    const num = sd['container'].querySelector<HTMLInputElement>(
+      '[data-action="env-num"][data-param="release"]',
+    )!
+    expect(range.value).toBe('1.5')
+    expect(num.value).toBe('1.5')
+  })
+
+  it('updates filter and effects params', () => {
+    const sd = makeSD()
+    sd.setAutomatedValue('lpf-freq', 4000)
+    sd.setAutomatedValue('delay-wet', 0.6)
+    expect(sd.getConfig().filter.lpfFreq).toBe(4000)
+    expect(sd.getConfig().effects.delay.wet).toBeCloseTo(0.6)
+  })
+
+  it('emits onConfigChange', () => {
+    const sd = makeSD()
+    const cb = vi.fn()
+    sd.setOnConfigChange(cb)
+    sd.setAutomatedValue('lfo-rate', 7)
+    expect(cb).toHaveBeenCalledOnce()
+    expect(cb.mock.calls[0][0].lfo.rate).toBe(7)
+  })
+
+  it('ignores unknown ids without throwing', () => {
+    const sd = makeSD()
+    const cb = vi.fn()
+    sd.setOnConfigChange(cb)
+    expect(() => sd.setAutomatedValue('not-a-real-param', 1)).not.toThrow()
+    expect(cb).not.toHaveBeenCalled()
+  })
+})

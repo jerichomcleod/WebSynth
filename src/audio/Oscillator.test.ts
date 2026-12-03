@@ -71,4 +71,29 @@ describe('SynthOscillator', () => {
     // stop should have been called once on the first oscillator before second start
     expect(mock._oscillatorNode.stop).toHaveBeenCalledTimes(1)
   })
+
+  describe('rampDetune', () => {
+    it('smoothly ramps the live detune param while playing', () => {
+      const { osc, mock } = setup()
+      osc.start(440)
+      osc.rampDetune(42)
+      expect(mock._oscillatorNode.detune.setTargetAtTime).toHaveBeenCalledWith(42, 0, 0.02)
+    })
+
+    it('is a no-op on the audio graph when not playing', () => {
+      const { osc, mock } = setup()
+      expect(() => osc.rampDetune(42)).not.toThrow()
+      expect(mock._oscillatorNode.detune.setTargetAtTime).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('rampVolume', () => {
+    it('smoothly ramps gain and clamps to 0–1', () => {
+      const { osc, mock } = setup()
+      osc.rampVolume(1.5)
+      expect(mock._gainNode.gain.setTargetAtTime).toHaveBeenCalledWith(1, 0, 0.02)
+      osc.rampVolume(-1)
+      expect(mock._gainNode.gain.setTargetAtTime).toHaveBeenCalledWith(0, 0, 0.02)
+    })
+  })
 })

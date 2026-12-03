@@ -45,7 +45,7 @@ header h1 {
 
 main {
   display: grid;
-  grid-template-columns: 300px 1fr;
+  grid-template-columns: 300px 1fr 300px;
   gap: var(--gap);
   padding: var(--gap);
   flex: 1;
@@ -71,6 +71,10 @@ main {
 }
 
 #sound-designer {
+  overflow-y: auto;
+}
+
+#automation-panel {
   overflow-y: auto;
 }
 
@@ -762,3 +766,154 @@ select:focus { outline: 1px solid var(--highlight); }
 }
 
 .sd-effect-params[hidden] { display: none; }
+
+/* ─── Automation Pad ────────────────────────────────────────────────────── */
+
+.am-controls {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.am-select-label {
+  min-width: 90px;
+}
+
+.am-number {
+  width: 100%;
+  text-align: center;
+  font-size: 0.65rem;
+  font-family: inherit;
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  color: var(--highlight);
+  border-radius: 3px;
+  padding: 2px 4px;
+  -moz-appearance: textfield;
+}
+
+.am-number::-webkit-outer-spin-button,
+.am-number::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+}
+
+.am-unit {
+  font-size: 0.6rem;
+  color: var(--text-muted);
+}
+
+.am-enable-btn {
+  background: var(--accent);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 0.35rem 0.7rem;
+  font-family: inherit;
+  font-size: 0.7rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.am-enable-btn.am-enable-btn-active {
+  background: var(--highlight);
+  color: var(--bg);
+  border-color: var(--highlight);
+}
+
+.am-enable-btn:hover { opacity: 0.85; }
+
+.am-pad-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.am-pad {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  touch-action: none;
+  overflow: hidden;
+}
+
+.am-pad-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.am-pad-path {
+  fill: none;
+  stroke: var(--highlight-dim);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+
+.am-points-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.am-point {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--highlight);
+  cursor: grab;
+  box-shadow: 0 0 4px color-mix(in srgb, var(--highlight) 40%, transparent);
+}
+
+.am-point:active { cursor: grabbing; }
+
+.am-point-home {
+  background: var(--highlight);
+  border-color: var(--text);
+}
+
+.am-playhead {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--text);
+  pointer-events: none;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--text) 70%, transparent);
+}
+
+.am-axis-label {
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.am-axis-x {
+  margin-top: 0.3rem;
+}
+
+.am-axis-y {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.am-readout {
+  margin-top: 0.5rem;
+  font-size: 0.65rem;
+  color: var(--highlight);
+  white-space: pre-wrap;
+}

@@ -1,5 +1,10 @@
 import type { OscillatorConfig } from '../types'
 
+// Time constant for setTargetAtTime ramps used by live automation, which
+// calls these far more often (every animation frame) than a one-off slider
+// drag — an instant jump at that rate would audibly step/click.
+const RAMP_TIME_CONSTANT_S = 0.02
+
 /**
  * Wraps a Web Audio OscillatorNode with gain/detune control.
  * Output connects to the provided destination node.
@@ -61,6 +66,21 @@ export class SynthOscillator {
   setVolume(value: number): void {
     this.config.volume = Math.max(0, Math.min(1, value))
     this.gainNode.gain.setValueAtTime(this.config.volume, this.context.currentTime)
+  }
+
+  /** Smoothly ramps detune toward `cents`, for live automation of a held note. */
+  rampDetune(cents: number): void {
+    this.config.detune = cents
+    if (this.oscillatorNode) {
+      this.oscillatorNode.detune.setTargetAtTime(cents, this.context.currentTime, RAMP_TIME_CONSTANT_S)
+    }
+  }
+
+  /** Smoothly ramps volume toward `value` (0-1), for live automation of a held note. */
+  rampVolume(value: number): void {
+    const v = Math.max(0, Math.min(1, value))
+    this.config.volume = v
+    this.gainNode.gain.setTargetAtTime(v, this.context.currentTime, RAMP_TIME_CONSTANT_S)
   }
 
   get isPlaying(): boolean {

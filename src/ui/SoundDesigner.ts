@@ -73,6 +73,107 @@ export class SoundDesigner {
     return deepClone(this.config)
   }
 
+  /**
+   * Applies a value driven by an external source (the automation pad)
+   * rather than a user interaction — updates the config, mirrors the
+   * change onto the matching slider/output, and emits like any other edit.
+   * `id` is one of the ids in AUTOMATION_TARGETS; unknown ids are ignored.
+   */
+  setAutomatedValue(id: string, value: number): void {
+    switch (id) {
+      case 'osc1-detune': {
+        const v = Math.round(value)
+        this.config.oscillators[0].detune = v
+        this.setRangeValue('[data-action="osc-detune"][data-index="0"]', v)
+        this.setOutput('osc-detune-0', `${v >= 0 ? '+' : ''}${v}¢`)
+        break
+      }
+      case 'osc1-volume':
+        this.config.oscillators[0].volume = value
+        this.setRangeValue('[data-action="osc-volume"][data-index="0"]', value)
+        this.setOutput('osc-vol-0', pct(value))
+        break
+      case 'env-attack':
+      case 'env-decay':
+      case 'env-sustain':
+      case 'env-release': {
+        const key = id.replace('env-', '') as keyof EnvelopeConfig
+        this.config.envelope[key] = value
+        this.setRangeValue(`[data-action="env-range"][data-param="${key}"]`, value)
+        this.setRangeValue(`[data-action="env-num"][data-param="${key}"]`, value)
+        break
+      }
+      case 'lpf-freq':
+        this.config.filter.lpfFreq = value
+        this.setRangeValue('[data-action="lpf-freq"]', value)
+        this.setOutput('lpf-freq', hz(value))
+        break
+      case 'lpf-res':
+        this.config.filter.lpfResonance = value
+        this.setRangeValue('[data-action="lpf-res"]', value)
+        this.setOutput('lpf-res', value.toFixed(1))
+        break
+      case 'hpf-freq':
+        this.config.filter.hpfFreq = value
+        this.setRangeValue('[data-action="hpf-freq"]', value)
+        this.setOutput('hpf-freq', hz(value))
+        break
+      case 'hpf-res':
+        this.config.filter.hpfResonance = value
+        this.setRangeValue('[data-action="hpf-res"]', value)
+        this.setOutput('hpf-res', value.toFixed(1))
+        break
+      case 'lfo-rate':
+        this.config.lfo.rate = value
+        this.setRangeValue('[data-action="lfo-rate"]', value)
+        this.setOutput('lfo-rate', `${value.toFixed(1)} Hz`)
+        break
+      case 'lfo-depth':
+        this.config.lfo.depth = value
+        this.setRangeValue('[data-action="lfo-depth"]', value)
+        this.setOutput('lfo-depth', pct(value))
+        break
+      case 'reverb-decay':
+        this.config.effects.reverb.decay = value
+        this.setRangeValue('[data-action="reverb-decay"]', value)
+        this.setOutput('reverb-decay', `${value.toFixed(1)}s`)
+        break
+      case 'reverb-wet':
+        this.config.effects.reverb.wet = value
+        this.setRangeValue('[data-action="reverb-wet"]', value)
+        this.setOutput('reverb-wet', pct(value))
+        break
+      case 'delay-time':
+        this.config.effects.delay.time = value
+        this.setRangeValue('[data-action="delay-time"]', value)
+        this.setOutput('delay-time', `${value.toFixed(2)}s`)
+        break
+      case 'delay-feedback':
+        this.config.effects.delay.feedback = value
+        this.setRangeValue('[data-action="delay-feedback"]', value)
+        this.setOutput('delay-feedback', pct(value))
+        break
+      case 'delay-wet':
+        this.config.effects.delay.wet = value
+        this.setRangeValue('[data-action="delay-wet"]', value)
+        this.setOutput('delay-wet', pct(value))
+        break
+      case 'distortion-amount':
+        this.config.effects.distortion.amount = value
+        this.setRangeValue('[data-action="distortion-amount"]', value)
+        this.setOutput('distortion-amount', pct(value))
+        break
+      case 'distortion-wet':
+        this.config.effects.distortion.wet = value
+        this.setRangeValue('[data-action="distortion-wet"]', value)
+        this.setOutput('distortion-wet', pct(value))
+        break
+      default:
+        return
+    }
+    this.emit()
+  }
+
   mount(): void {
     this.container.innerHTML = this.buildHTML()
     this.container.addEventListener('click', this.handleClick)
@@ -593,6 +694,11 @@ export class SoundDesigner {
   private setOutput(key: string, text: string): void {
     const el = this.container.querySelector(`[data-for="${key}"]`)
     if (el) el.textContent = text
+  }
+
+  private setRangeValue(selector: string, value: number): void {
+    const el = this.container.querySelector<HTMLInputElement>(selector)
+    if (el) el.value = String(value)
   }
 
   private emit(): void {

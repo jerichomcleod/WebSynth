@@ -35,6 +35,10 @@ export class Instrument {
   private outGain: GainNode
   private lfoNode: OscillatorNode | null = null
   private lfoDepth: GainNode | null = null
+  private decayEndTime: number | null = null
+
+  /** Called once this voice's release tail finishes and it will produce no more sound. */
+  onEnded: (() => void) | null = null
 
   constructor(
     context: AudioContext,
@@ -78,6 +82,9 @@ export class Instrument {
     this.noise.start(startTime)
     this.envelope.noteOn(startTime)
     this.startLFO(startTime)
+
+    const { attack, decay } = this.config.envelope
+    this.decayEndTime = startTime + Math.max(attack, 0.003) + Math.max(decay, 0.005)
   }
 
   noteOff(stopTime: number = this.context.currentTime): void {
@@ -90,6 +97,66 @@ export class Instrument {
       try { this.lfoNode.stop(silenceTime) } catch { /* ignore */ }
       this.lfoNode = null
       this.lfoDepth = null
+    }
+
+    const delayMs = Math.max(0, (silenceTime - this.context.currentTime) * 1000)
+    setTimeout(() => this.onEnded?.(), delayMs)
+  }
+
+  /**
+   * Applies an automated parameter change to this currently-sounding voice,
+   * live, while the note rings — this is what lets a held/sequenced note's
+   * timbre keep evolving instead of being frozen at note-on.
+   *
+   * Attack/decay reshape a one-shot envelope ramp that's already playing out
+   * (there's no physical way to retroactively redraw it), and release only
+   * matters at the moment noteOff fires, so those three take effect on the
+   * next note instead — same as they always have. Everything else here is
+   * a live Web Audio node and can be ramped at any time.
+   */
+  setLiveParam(id: string, value: number): void {
+    const now = this.context.currentTime
+    switch (id) {
+      case 'osc1-detune':
+        this.oscillators[0]?.rampDetune(Math.round(value))
+        break
+      case 'osc1-volume':
+        this.oscillators[0]?.rampVolume(value)
+        break
+      case 'lpf-freq':
+        this.config.filter.lpfFreq = value
+        this.lpf.frequency.setTargetAtTime(value, now, 0.02)
+        break
+      case 'lpf-res':
+        this.config.filter.lpfResonance = value
+        this.lpf.Q.setTargetAtTime(value, now, 0.02)
+        break
+      case 'hpf-freq':
+        this.config.filter.hpfFreq = value
+        this.hpf.frequency.setTargetAtTime(value, now, 0.02)
+        break
+      case 'hpf-res':
+        this.config.filter.hpfResonance = value
+        this.hpf.Q.setTargetAtTime(value, now, 0.02)
+        break
+      case 'lfo-rate':
+        this.config.lfo.rate = value
+        this.lfoNode?.frequency.setTargetAtTime(value, now, 0.02)
+        break
+      case 'lfo-depth':
+        this.config.lfo.depth = value
+        this.applyLfoDepth(value)
+        break
+      case 'env-sustain':
+        this.config.envelope.sustain = value
+        if (this.decayEndTime !== null && now >= this.decayEndTime) {
+          this.envelope.rampSustain(value)
+        }
+        break
+      default:
+        // env-attack / env-decay / env-release / anything unrecognized:
+        // next-note-only, as documented above.
+        break
     }
   }
 
@@ -172,5 +239,26 @@ export class Instrument {
     }
 
     this.lfoNode.start(startTime)
+  }
+
+  /** Re-scales the running LFO's modulation depth for its current target. */
+  private applyLfoDepth(depth: number): void {
+    if (!this.lfoDepth) return
+    const now = this.context.currentTime
+    switch (this.config.lfo.target) {
+      case 'amplitude':
+        this.outGain.gain.setTargetAtTime(1 - depth * 0.5, now, 0.02)
+        this.lfoDepth.gain.setTargetAtTime(depth * 0.5, now, 0.02)
+        break
+      case 'lpf-freq':
+        this.lfoDepth.gain.setTargetAtTime(depth * 4000, now, 0.02)
+        break
+      case 'hpf-freq':
+        this.lfoDepth.gain.setTargetAtTime(depth * 2000, now, 0.02)
+        break
+      case 'pitch':
+        this.lfoDepth.gain.setTargetAtTime(depth * 100, now, 0.02)
+        break
+    }
   }
 }

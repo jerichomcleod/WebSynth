@@ -9,6 +9,7 @@ import { SoundDesigner, DEFAULT_INSTRUMENT_CONFIG } from './ui/SoundDesigner'
 import { KeySelector } from './ui/KeySelector'
 import { PianoRollEditor } from './ui/PianoRollEditor'
 import { TransportBar } from './ui/TransportBar'
+import { AutomationPad } from './ui/AutomationPad'
 import type { InstrumentConfig, Pattern } from './types'
 
 function mount() {
@@ -19,6 +20,11 @@ function mount() {
   let pattern: Pattern = createPattern(2, 16)
   let minOctave = 3
   let maxOctave = 5
+
+  // Sequenced notes currently sounding (attack through release tail) — the
+  // automation pad ramps these live, in addition to updating the instrument
+  // config template that new notes will start from.
+  const activeVoices = new Set<Instrument>()
 
   // ─── Effects chain (sits between instruments and masterGain) ───────────────
   const effectsChain = new EffectsChain(
@@ -90,6 +96,8 @@ function mount() {
       // playing through the release until gain reaches true silence.
       const durationSecs = pn.durationSteps * sequencer.stepDuration
       const inst = new Instrument(engine.context, effectsChain.input, instrumentConfig)
+      activeVoices.add(inst)
+      inst.onEnded = () => activeVoices.delete(inst)
       inst.noteOn(pn.note.frequency, scheduledTime)
       inst.noteOff(scheduledTime + durationSecs)
     }
@@ -157,6 +165,26 @@ function mount() {
     onExport: startExport,
   })
 
+  // ─── Automation Pad ───────────────────────────────────────────────────────
+  const automationPad = new AutomationPad(document.getElementById('automation-container')!)
+
+  function applyAutomatedParam(id: string, value: number): void {
+    if (id === 'master-volume') {
+      // Shared, persistent node — already continuously live.
+      engine.setMasterVolume(value)
+      return
+    }
+    // Keeps the Sound Designer's template in sync for the *next* note...
+    soundDesigner.setAutomatedValue(id, value)
+    // ...and ramps every currently-sounding voice's live params right now.
+    for (const voice of activeVoices) voice.setLiveParam(id, value)
+  }
+
+  automationPad.setOnValuesChange((paramXId, xValue, paramYId, yValue) => {
+    applyAutomatedParam(paramXId, xValue)
+    applyAutomatedParam(paramYId, yValue)
+  })
+
   // ─── Keyboard shortcuts ───────────────────────────────────────────────────
   document.addEventListener('keydown', (e: KeyboardEvent) => {
     // Ignore when typing in an input
@@ -183,6 +211,7 @@ function mount() {
   keySelector.mount()
   editor.mount()
   transportBar.mount()
+  automationPad.mount()
 
   refreshNotes()
   editor.setPattern(pattern)

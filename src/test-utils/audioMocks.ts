@@ -10,6 +10,7 @@ export function createGainNodeMock() {
       setValueAtTime: vi.fn(),
       linearRampToValueAtTime: vi.fn(),
       exponentialRampToValueAtTime: vi.fn(),
+      setTargetAtTime: vi.fn(),
       cancelScheduledValues: vi.fn(),
       cancelAndHoldAtTime: vi.fn(),
     },
@@ -21,12 +22,22 @@ export function createGainNodeMock() {
 export function createOscillatorNodeMock() {
   return {
     type: 'sine' as OscillatorType,
-    frequency: { setValueAtTime: vi.fn() },
-    detune: { setValueAtTime: vi.fn() },
+    frequency: { setValueAtTime: vi.fn(), setTargetAtTime: vi.fn() },
+    detune: { setValueAtTime: vi.fn(), setTargetAtTime: vi.fn() },
     connect: vi.fn(),
     disconnect: vi.fn(),
     start: vi.fn(),
     stop: vi.fn(),
+  }
+}
+
+export function createBiquadFilterMock() {
+  return {
+    type: 'lowpass' as BiquadFilterType,
+    frequency: { value: 0, setValueAtTime: vi.fn(), setTargetAtTime: vi.fn() },
+    Q: { value: 0, setValueAtTime: vi.fn(), setTargetAtTime: vi.fn() },
+    connect: vi.fn(),
+    disconnect: vi.fn(),
   }
 }
 
@@ -81,6 +92,9 @@ export function createAudioContextMock() {
     createBufferSource: vi.fn().mockReturnValue(bufferSource),
     createBuffer: vi.fn().mockReturnValue(audioBuffer),
     createDynamicsCompressor: vi.fn().mockReturnValue(compressor),
+    // Fresh node per call by default — unlike createGain/createOscillator
+    // above, nothing depends on biquad filter identity being a singleton.
+    createBiquadFilter: vi.fn().mockImplementation(() => createBiquadFilterMock()),
     resume: vi.fn().mockResolvedValue(undefined),
     suspend: vi.fn().mockResolvedValue(undefined),
     // Expose inner mocks for assertions

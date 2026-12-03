@@ -30,6 +30,9 @@ Thumbs.db
 *.swp
 *.swo
 
+# Claude Code local settings (per-user, not shared)
+.claude/settings.local.json
+
 # TypeScript
 *.tsbuildinfo
 

@@ -112,6 +112,21 @@ describe('Envelope', () => {
     })
   })
 
+  describe('rampSustain', () => {
+    it('smoothly ramps gain toward the new sustain level', () => {
+      const { env, gain } = setup()
+      env.rampSustain(0.3)
+      expect(gain.setTargetAtTime).toHaveBeenCalledWith(0.3, 0, 0.02)
+      expect(env.currentConfig.sustain).toBe(0.3)
+    })
+
+    it('clamps to the floor instead of ramping to exactly 0', () => {
+      const { env, gain } = setup()
+      env.rampSustain(0)
+      expect(gain.setTargetAtTime).toHaveBeenCalledWith(0.0001, 0, 0.02)
+    })
+  })
+
   describe('setConfig', () => {
     it('updates individual fields', () => {
       const { env } = setup()

@@ -78,6 +78,18 @@ export class Envelope {
     return silenceTime
   }
 
+  /**
+   * Smoothly ramps the currently-sounding gain toward a new sustain level —
+   * used by live automation while a note is held. Only meaningful once the
+   * attack/decay ramp has finished (callers should check that); calling it
+   * mid-ramp would just get overridden by the already-scheduled decay curve.
+   */
+  rampSustain(value: number): void {
+    const v = Math.max(value, FLOOR)
+    this.config.sustain = v
+    this.gainNode.gain.setTargetAtTime(v, this.context.currentTime, 0.02)
+  }
+
   setConfig(partial: Partial<EnvelopeConfig>): void {
     this.config = { ...this.config, ...partial }
   }
