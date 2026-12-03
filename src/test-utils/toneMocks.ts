@@ -1,0 +1,101 @@
+import { vi } from 'vitest'
+
+/**
+ * Lightweight Tone.js module mock for vitest/jsdom, which has no real Web
+ * Audio implementation. Tone.js needs a real (or native-Node) AudioContext
+ * even for Tone.Offline — pulling one in just for tests would mean a
+ * platform-specific native dependency for no real benefit here: our own
+ * code's job is correct wiring and config, not re-verifying Tone's own DSP,
+ * which is already covered by Tone's own upstream test suite. So these
+ * mocks record constructor args and connect()/disconnect() calls for
+ * assertions, rather than rendering real audio.
+ */
+
+export interface ParamMock {
+  value: number | string
+  rampTo: ReturnType<typeof vi.fn>
+  setValueAtTime: ReturnType<typeof vi.fn>
+}
+
+export function createParamMock(initial: number | string): ParamMock {
+  return { value: initial, rampTo: vi.fn(), setValueAtTime: vi.fn() }
+}
+
+export interface ToneNodeMock {
+  __type: string
+  connect: ReturnType<typeof vi.fn>
+  disconnect: ReturnType<typeof vi.fn>
+  toDestination: ReturnType<typeof vi.fn>
+  dispose: ReturnType<typeof vi.fn>
+  start: ReturnType<typeof vi.fn>
+  stop: ReturnType<typeof vi.fn>
+  triggerAttack: ReturnType<typeof vi.fn>
+  triggerRelease: ReturnType<typeof vi.fn>
+  triggerAttackRelease: ReturnType<typeof vi.fn>
+  [param: string]: unknown
+}
+
+export function createToneNodeMock(
+  type: string,
+  params: Record<string, number | string> = {},
+): ToneNodeMock {
+  const node = {
+    __type: type,
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    toDestination: vi.fn(),
+    dispose: vi.fn(),
+    start: vi.fn(),
+    stop: vi.fn(),
+    triggerAttack: vi.fn(),
+    triggerRelease: vi.fn(),
+    triggerAttackRelease: vi.fn(),
+  } as ToneNodeMock
+  node.connect.mockReturnValue(node)
+  node.disconnect.mockReturnValue(node)
+  node.toDestination.mockReturnValue(node)
+  node.start.mockReturnValue(node)
+  node.stop.mockReturnValue(node)
+
+  for (const [key, value] of Object.entries(params)) {
+    node[key] = createParamMock(value)
+  }
+  return node
+}
+
+export function createToneModuleMock() {
+  // Regular `function` expressions, not arrows: these mocks are invoked with
+  // `new` (e.g. `new Tone.Oscillator(...)`), and arrow functions can never
+  // be used as constructors.
+  return {
+    Oscillator: vi.fn().mockImplementation(function (frequency = 440, type = 'sine') {
+      return createToneNodeMock('Oscillator', { frequency, type })
+    }),
+    Noise: vi.fn().mockImplementation(function (type = 'white') {
+      return createToneNodeMock('Noise', { type })
+    }),
+    Filter: vi.fn().mockImplementation(function (frequency = 350, type = 'lowpass') {
+      return createToneNodeMock('Filter', { frequency, Q: 1, type })
+    }),
+    AmplitudeEnvelope: vi.fn().mockImplementation(function (
+      attack = 0.01,
+      decay = 0.1,
+      sustain = 0.5,
+      release = 1,
+    ) {
+      return createToneNodeMock('AmplitudeEnvelope', { attack, decay, sustain, release })
+    }),
+    Gain: vi.fn().mockImplementation(function (gain = 1) {
+      return createToneNodeMock('Gain', { gain })
+    }),
+    Panner: vi.fn().mockImplementation(function (pan = 0) {
+      return createToneNodeMock('Panner', { pan })
+    }),
+    Destination: createToneNodeMock('Destination'),
+    Limiter: vi.fn().mockImplementation(function (threshold = -3) {
+      return createToneNodeMock('Limiter', { threshold })
+    }),
+    start: vi.fn().mockResolvedValue(undefined),
+    getContext: vi.fn().mockReturnValue({ state: 'running' }),
+  }
+}

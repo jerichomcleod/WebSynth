@@ -1,5 +1,8 @@
 import '@comfyorg/litegraph/style.css'
-import { LiteGraph, LGraph, LGraphCanvas, LGraphNode } from '@comfyorg/litegraph'
+import { LGraph, LGraphCanvas } from '@comfyorg/litegraph'
+import * as Tone from 'tone'
+import { registerNodes } from './graph/registerNodes'
+import { GraphCompiler } from './graph/GraphCompiler'
 
 declare global {
   interface CanvasRenderingContext2D {
@@ -32,26 +35,14 @@ if (!CanvasRenderingContext2D.prototype.start2D) {
 // editor specifically.
 Object.defineProperty(window, 'devicePixelRatio', { get: () => 1 })
 
-// Phase 1 scaffold: proves the canvas, pan/zoom, add-node menu, and wiring
-// all work end to end. Replaced by real audio node types in later phases.
-class PlaceholderNode extends LGraphNode {
-  static override title = 'Placeholder'
-
-  constructor() {
-    super('Placeholder')
-    this.addInput('in', 'number')
-    this.addOutput('out', 'number')
-    this.addWidget('number', 'value', 0, () => {})
-  }
-}
-LiteGraph.registerNodeType('scaffold/placeholder', PlaceholderNode)
-
 function mount(): void {
   const canvasEl = document.getElementById('graph-canvas') as HTMLCanvasElement
   const shell = document.getElementById('graph-shell')!
 
+  registerNodes()
   const graph = new LGraph()
   const canvas = new LGraphCanvas(canvasEl, graph)
+  new GraphCompiler(graph)
 
   function resize(): void {
     canvas.resize(shell.clientWidth, shell.clientHeight)
@@ -61,6 +52,10 @@ function mount(): void {
 
   canvas.startRendering()
   graph.start()
+
+  // Browser autoplay policy: the real AudioContext can only start from a
+  // user gesture, so kick it off on the first interaction with the canvas.
+  canvasEl.addEventListener('pointerdown', () => void Tone.start(), { once: true })
 }
 
 mount()
