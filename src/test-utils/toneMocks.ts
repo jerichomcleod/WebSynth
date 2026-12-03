@@ -77,13 +77,21 @@ export function createToneModuleMock() {
     Filter: vi.fn().mockImplementation(function (frequency = 350, type = 'lowpass') {
       return createToneNodeMock('Filter', { frequency, Q: 1, type })
     }),
+    // attack/decay/sustain/release are plain settable properties on the real
+    // Tone.AmplitudeEnvelope, not nested Param objects like frequency/Q are
+    // on Filter/Oscillator — so these aren't passed through createParamMock.
     AmplitudeEnvelope: vi.fn().mockImplementation(function (
       attack = 0.01,
       decay = 0.1,
       sustain = 0.5,
       release = 1,
     ) {
-      return createToneNodeMock('AmplitudeEnvelope', { attack, decay, sustain, release })
+      const node = createToneNodeMock('AmplitudeEnvelope')
+      node.attack = attack
+      node.decay = decay
+      node.sustain = sustain
+      node.release = release
+      return node
     }),
     Gain: vi.fn().mockImplementation(function (gain = 1) {
       return createToneNodeMock('Gain', { gain })
@@ -135,7 +143,33 @@ export function createToneModuleMock() {
       node.stop = vi.fn().mockResolvedValue(new Blob())
       return node
     }),
+    Part: vi.fn().mockImplementation(function (
+      callback: (time: number, value: unknown) => void,
+      events: unknown[] = [],
+    ) {
+      const node = createToneNodeMock('Part')
+      node.callback = callback
+      node.events = events
+      node.loop = false
+      node.loopEnd = 0
+      return node
+    }),
+    // A fixed value is fine here — tests only need a real number back, not
+    // genuine tempo-aware conversion.
+    Time: vi.fn().mockImplementation(() => ({ toSeconds: () => 0.125 })),
+    getTransport: vi.fn().mockReturnValue(createTransportMock()),
     start: vi.fn().mockResolvedValue(undefined),
     getContext: vi.fn().mockReturnValue({ state: 'running' }),
   }
+}
+
+function createTransportMock() {
+  const transport = createToneNodeMock('Transport')
+  transport.bpm = createParamMock(120)
+  transport.swing = 0
+  transport.swingSubdivision = '16n'
+  transport.state = 'stopped'
+  transport.start = vi.fn(() => { transport.state = 'started' })
+  transport.stop = vi.fn(() => { transport.state = 'stopped' })
+  return transport
 }

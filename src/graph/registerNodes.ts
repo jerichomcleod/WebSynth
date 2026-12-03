@@ -10,6 +10,8 @@ import { LfoNode } from './nodes/LfoNode'
 import { SliderNode, KnobNode } from './nodes/ValueNode'
 import { ReverbNode, DelayNode, DistortionNode, ChorusNode } from './nodes/EffectNode'
 import { RecorderNode } from './nodes/RecorderNode'
+import { VoiceRackNode } from './nodes/VoiceRackNode'
+import { PianoRollNode } from './nodes/PianoRollNode'
 
 export function registerNodes(): void {
   LiteGraph.registerNodeType('source/oscillator', OscillatorNode)
@@ -28,4 +30,6 @@ export function registerNodes(): void {
   LiteGraph.registerNodeType('effect/distortion', DistortionNode)
   LiteGraph.registerNodeType('effect/chorus', ChorusNode)
   LiteGraph.registerNodeType('io/save', RecorderNode)
+  LiteGraph.registerNodeType('instrument/voice-rack', VoiceRackNode)
+  LiteGraph.registerNodeType('sequencing/piano-roll', PianoRollNode)
 }

@@ -36,6 +36,7 @@ export class PianoRollEditor {
   private onOctaveUp?: () => void
   private onOctaveDown?: () => void
   private dragState: DragState | null = null
+  private defaultVelocity = 0.8
 
   private keysEl: HTMLElement | null = null
   private gridScrollEl: HTMLElement | null = null
@@ -51,6 +52,7 @@ export class PianoRollEditor {
   setOnNotePreview(cb: NotePreviewCallback): void { this.onPreview = cb }
   setOnOctaveUp(cb: () => void): void { this.onOctaveUp = cb }
   setOnOctaveDown(cb: () => void): void { this.onOctaveDown = cb }
+  setDefaultVelocity(v: number): void { this.defaultVelocity = Math.max(0, Math.min(1, v)) }
 
   setNotes(notes: NoteEvent[]): void {
     this.scaleNotes = [...notes].sort((a, b) => b.midi - a.midi)
@@ -321,6 +323,7 @@ export class PianoRollEditor {
         this.dragState.note,
         this.dragState.startCol,
         this.dragState.currentDuration,
+        this.defaultVelocity,
       )
       this.renderNotes()
       this.onChange?.(this.pattern)

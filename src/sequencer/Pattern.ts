@@ -15,6 +15,7 @@ export function addNote(
   note: NoteEvent,
   startStep: number,
   durationSteps: number = 1,
+  velocity: number = 0.8,
 ): Pattern {
   const total = totalSteps(pattern)
   const clampedStart = Math.max(0, Math.min(startStep, total - 1))
@@ -24,6 +25,7 @@ export function addNote(
     note,
     startStep: clampedStart,
     durationSteps: clampedDuration,
+    velocity: Math.max(0, Math.min(1, velocity)),
   }
   return { ...pattern, notes: [...pattern.notes, placed] }
 }
