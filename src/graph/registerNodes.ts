@@ -8,6 +8,8 @@ import { PanNode } from './nodes/PanNode'
 import { OutputNode } from './nodes/OutputNode'
 import { LfoNode } from './nodes/LfoNode'
 import { SliderNode, KnobNode } from './nodes/ValueNode'
+import { ReverbNode, DelayNode, DistortionNode, ChorusNode } from './nodes/EffectNode'
+import { RecorderNode } from './nodes/RecorderNode'
 
 export function registerNodes(): void {
   LiteGraph.registerNodeType('source/oscillator', OscillatorNode)
@@ -21,4 +23,9 @@ export function registerNodes(): void {
   LiteGraph.registerNodeType('mixing/mixer', MixerNode)
   LiteGraph.registerNodeType('mixing/pan', PanNode)
   LiteGraph.registerNodeType('io/output', OutputNode)
+  LiteGraph.registerNodeType('effect/reverb', ReverbNode)
+  LiteGraph.registerNodeType('effect/delay', DelayNode)
+  LiteGraph.registerNodeType('effect/distortion', DistortionNode)
+  LiteGraph.registerNodeType('effect/chorus', ChorusNode)
+  LiteGraph.registerNodeType('io/save', RecorderNode)
 }

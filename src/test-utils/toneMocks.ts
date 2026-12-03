@@ -109,6 +109,32 @@ export function createToneModuleMock() {
       node.value = value
       return node
     }),
+    Reverb: vi.fn().mockImplementation(function (decay = 2) {
+      const node = createToneNodeMock('Reverb', { wet: 1 })
+      node.decay = decay
+      node.preDelay = 0
+      return node
+    }),
+    FeedbackDelay: vi.fn().mockImplementation(function (delayTime = 0.25, feedback = 0.3) {
+      return createToneNodeMock('FeedbackDelay', { wet: 1, delayTime, feedback })
+    }),
+    Distortion: vi.fn().mockImplementation(function (distortion = 0.4) {
+      const node = createToneNodeMock('Distortion', { wet: 1 })
+      node.distortion = distortion
+      return node
+    }),
+    Chorus: vi.fn().mockImplementation(function (frequency = 4, delayTime = 2.5, depth = 0.5) {
+      const node = createToneNodeMock('Chorus', { wet: 1, frequency })
+      node.depth = depth
+      node.delayTimeMs = delayTime
+      return node
+    }),
+    Recorder: vi.fn().mockImplementation(function () {
+      const node = createToneNodeMock('Recorder')
+      node.start = vi.fn().mockResolvedValue(undefined)
+      node.stop = vi.fn().mockResolvedValue(new Blob())
+      return node
+    }),
     start: vi.fn().mockResolvedValue(undefined),
     getContext: vi.fn().mockReturnValue({ state: 'running' }),
   }
