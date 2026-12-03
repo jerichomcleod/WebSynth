@@ -6,15 +6,7 @@ import { getScaleNotes } from '../../sequencer/KeyHelper'
 import { createPattern } from '../../sequencer/Pattern'
 import type { Pattern, PlacedNote } from '../../types'
 import { addDomWidget } from '../domWidget'
-
-/** A node type that can be dispatched a scheduled note event directly. */
-export interface NoteSink {
-  noteOn(frequency: number, velocity: number, time: number, durationSec: number): void
-}
-
-function isNoteSink(node: unknown): node is NoteSink {
-  return typeof (node as Partial<NoteSink>).noteOn === 'function'
-}
+import { isNoteSink } from '../NoteSink'
 
 // Fixed for this pass — the old TransportBar's configurable bar/step counts
 // aren't exposed here; the Piano Roll node always runs a 2-bar, 16th-note grid.

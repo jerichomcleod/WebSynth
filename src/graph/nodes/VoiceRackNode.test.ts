@@ -11,7 +11,7 @@ const { VoiceRackNode } = await import('./VoiceRackNode')
 // Reaches into the private `voices` array via the same accessor pattern
 // used elsewhere in this suite for internals that have no public getter.
 function voicesOf(rack: InstanceType<typeof VoiceRackNode>) {
-  return (rack as unknown as { voices: { osc: { frequency: { setValueAtTime: ReturnType<typeof vi.fn> } }; env: { triggerAttack: ReturnType<typeof vi.fn>; triggerRelease: ReturnType<typeof vi.fn> }; busyUntil: number }[] }).voices
+  return (rack as unknown as { voices: { oscs: { frequency: { setValueAtTime: ReturnType<typeof vi.fn>; rampTo: ReturnType<typeof vi.fn> }; detune: { value: number }; type: string }[]; env: { triggerAttack: ReturnType<typeof vi.fn>; triggerRelease: ReturnType<typeof vi.fn> }; busyUntil: number }[] }).voices
 }
 
 describe('VoiceRackNode', () => {
@@ -19,7 +19,7 @@ describe('VoiceRackNode', () => {
     const rack = new VoiceRackNode()
     const voices = voicesOf(rack)
     expect(voices).toHaveLength(8)
-    const oscillators = new Set(voices.map(v => v.osc))
+    const oscillators = new Set(voices.map(v => v.oscs[0]))
     expect(oscillators.size).toBe(8) // no shared instances
   })
 
@@ -54,5 +54,26 @@ describe('VoiceRackNode', () => {
     attackWidget.callback!(0.33)
     const voices = voicesOf(rack) as unknown as { env: { attack: number } }[]
     expect(voices.every(v => v.env.attack === 0.33)).toBe(true)
+  })
+
+  it('rebuilds every voice with N detuned oscillators when unison changes', () => {
+    const rack = new VoiceRackNode()
+    rack.widgets!.find(w => w.name === 'unison')!.callback!(3)
+    rack.widgets!.find(w => w.name === 'detune spread')!.callback!(20)
+
+    const voices = voicesOf(rack)
+    expect(voices.every(v => v.oscs.length === 3)).toBe(true)
+    const detunes = voices[0].oscs.map(o => o.detune.value)
+    expect(detunes).toEqual([-20, 0, 20])
+  })
+
+  it('ramps pitch instead of jumping when portamento is set', () => {
+    const rack = new VoiceRackNode()
+    rack.widgets!.find(w => w.name === 'portamento')!.callback!(0.5)
+    rack.noteOn(440, 0.8, 0, 1)
+
+    const voice = voicesOf(rack)[0]
+    expect(voice.oscs[0].frequency.rampTo).toHaveBeenCalledWith(440, 0.5, 0)
+    expect(voice.oscs[0].frequency.setValueAtTime).not.toHaveBeenCalled()
   })
 })

@@ -69,7 +69,7 @@ export function createToneModuleMock() {
   // be used as constructors.
   return {
     Oscillator: vi.fn().mockImplementation(function (frequency = 440, type = 'sine') {
-      return createToneNodeMock('Oscillator', { frequency, type })
+      return createToneNodeMock('Oscillator', { frequency, type, detune: 0 })
     }),
     Noise: vi.fn().mockImplementation(function (type = 'white') {
       return createToneNodeMock('Noise', { type })
@@ -137,6 +137,12 @@ export function createToneModuleMock() {
       node.delayTimeMs = delayTime
       return node
     }),
+    BitCrusher: vi.fn().mockImplementation(function (bits = 4) {
+      return createToneNodeMock('BitCrusher', { wet: 1, bits })
+    }),
+    FrequencyShifter: vi.fn().mockImplementation(function (frequency = 0) {
+      return createToneNodeMock('FrequencyShifter', { wet: 1, frequency })
+    }),
     Recorder: vi.fn().mockImplementation(function () {
       const node = createToneNodeMock('Recorder')
       node.start = vi.fn().mockResolvedValue(undefined)
@@ -157,7 +163,19 @@ export function createToneModuleMock() {
     // A fixed value is fine here — tests only need a real number back, not
     // genuine tempo-aware conversion.
     Time: vi.fn().mockImplementation(() => ({ toSeconds: () => 0.125 })),
+    Loop: vi.fn().mockImplementation(function (callback: (time: number) => void, interval = 1) {
+      const node = createToneNodeMock('Loop')
+      node.callback = callback
+      node.interval = interval
+      return node
+    }),
+    Analyser: vi.fn().mockImplementation(function (type = 'waveform', size = 1024) {
+      const node = createToneNodeMock('Analyser', { type })
+      node.getValue = vi.fn().mockReturnValue(new Float32Array(size))
+      return node
+    }),
     getTransport: vi.fn().mockReturnValue(createTransportMock()),
+    now: vi.fn().mockReturnValue(0),
     start: vi.fn().mockResolvedValue(undefined),
     getContext: vi.fn().mockReturnValue({ state: 'running' }),
   }

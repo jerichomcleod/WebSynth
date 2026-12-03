@@ -8,11 +8,14 @@ import { PanNode } from './nodes/PanNode'
 import { OutputNode } from './nodes/OutputNode'
 import { LfoNode } from './nodes/LfoNode'
 import { SliderNode, KnobNode } from './nodes/ValueNode'
-import { ReverbNode, DelayNode, DistortionNode, ChorusNode } from './nodes/EffectNode'
+import { ReverbNode, DelayNode, DistortionNode, ChorusNode, BitCrusherNode, FrequencyShifterNode } from './nodes/EffectNode'
 import { RecorderNode } from './nodes/RecorderNode'
 import { VoiceRackNode } from './nodes/VoiceRackNode'
 import { PianoRollNode } from './nodes/PianoRollNode'
 import { AutomationPadNode } from './nodes/AutomationPadNode'
+import { MidiInNode } from './nodes/MidiInNode'
+import { OscilloscopeNode } from './nodes/OscilloscopeNode'
+import { SampleHoldNode } from './nodes/SampleHoldNode'
 
 export function registerNodes(): void {
   LiteGraph.registerNodeType('source/oscillator', OscillatorNode)
@@ -34,4 +37,9 @@ export function registerNodes(): void {
   LiteGraph.registerNodeType('instrument/voice-rack', VoiceRackNode)
   LiteGraph.registerNodeType('sequencing/piano-roll', PianoRollNode)
   LiteGraph.registerNodeType('modulator/automation-pad', AutomationPadNode)
+  LiteGraph.registerNodeType('sequencing/midi-in', MidiInNode)
+  LiteGraph.registerNodeType('effect/bitcrusher', BitCrusherNode)
+  LiteGraph.registerNodeType('effect/frequency-shifter', FrequencyShifterNode)
+  LiteGraph.registerNodeType('utility/oscilloscope', OscilloscopeNode)
+  LiteGraph.registerNodeType('utility/sample-hold', SampleHoldNode)
 }

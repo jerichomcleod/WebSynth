@@ -6,7 +6,7 @@ vi.mock('tone', async () => {
   return createToneModuleMock()
 })
 
-const { ReverbNode, DelayNode, DistortionNode, ChorusNode } = await import('./EffectNode')
+const { ReverbNode, DelayNode, DistortionNode, ChorusNode, BitCrusherNode, FrequencyShifterNode } = await import('./EffectNode')
 
 function widget(node: LGraphNode, name: string) {
   return node.widgets!.find(w => w.name === name)!
@@ -67,5 +67,27 @@ describe('ChorusNode', () => {
     expect(chorus.frequency.value).toBe(6)
     expect(chorus.depth).toBe(0.3)
     expect(chorus.wet.value).toBe(0.9)
+  })
+})
+
+describe('BitCrusherNode', () => {
+  it('wires bits and wet widgets to the real effect', () => {
+    const node = new BitCrusherNode()
+    const crusher = node.getAudioOutput() as unknown as { bits: { value: number }; wet: { value: number } }
+    widget(node, 'bits').callback!(8)
+    widget(node, 'wet').callback!(0.6)
+    expect(crusher.bits.value).toBe(8)
+    expect(crusher.wet.value).toBe(0.6)
+  })
+})
+
+describe('FrequencyShifterNode', () => {
+  it('wires shift and wet widgets to the real effect', () => {
+    const node = new FrequencyShifterNode()
+    const shifter = node.getAudioOutput() as unknown as { frequency: { value: number }; wet: { value: number } }
+    widget(node, 'shift').callback!(250)
+    widget(node, 'wet').callback!(1)
+    expect(shifter.frequency.value).toBe(250)
+    expect(shifter.wet.value).toBe(1)
   })
 })

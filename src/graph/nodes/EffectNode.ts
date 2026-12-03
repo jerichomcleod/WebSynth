@@ -132,3 +132,39 @@ export class ChorusNode extends BaseEffectNode<Tone.Chorus> {
     )
   }
 }
+
+export class BitCrusherNode extends BaseEffectNode<Tone.BitCrusher> {
+  static override title = 'Bitcrusher'
+
+  constructor() {
+    const crusher = new Tone.BitCrusher(4)
+    super('Bitcrusher', crusher, crusher.wet)
+    this.addWidget(
+      'number',
+      'bits',
+      4,
+      (value: number) => {
+        crusher.bits.value = Math.max(1, Math.min(16, Math.round(value)))
+      },
+      { min: 1, max: 16, step2: 1 },
+    )
+  }
+}
+
+export class FrequencyShifterNode extends BaseEffectNode<Tone.FrequencyShifter> {
+  static override title = 'Frequency Shifter'
+
+  constructor() {
+    const shifter = new Tone.FrequencyShifter(0)
+    super('Frequency Shifter', shifter, shifter.wet)
+    this.addWidget(
+      'number',
+      'shift',
+      0,
+      (value: number) => {
+        shifter.frequency.value = Math.max(-1000, Math.min(1000, value))
+      },
+      { min: -1000, max: 1000, step2: 1 },
+    )
+  }
+}
