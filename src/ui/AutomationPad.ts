@@ -1,6 +1,6 @@
 import type { Point } from '../automation/Spline'
 import { AutomationPath } from '../automation/AutomationPath'
-import { AUTOMATION_TARGETS, getAutomationTarget } from '../automation/AutomationParams'
+import { AUTOMATION_TARGETS } from '../automation/AutomationParams'
 import type { AutomationTarget } from '../automation/AutomationParams'
 
 const DEFAULT_POINTS: Point[] = [{ x: 0.2, y: 0.8 }, { x: 0.8, y: 0.2 }]
@@ -89,6 +89,11 @@ export class AutomationPad {
     this.renderPath()
     this.renderPoints()
     this.updateAxisLabels()
+    this.refreshRestState()
+  }
+
+  /** Re-emits the current resting-state position — e.g. after a caller changes target ranges externally. */
+  refresh(): void {
     this.refreshRestState()
   }
 
@@ -196,8 +201,8 @@ export class AutomationPad {
   }
 
   private updateAxisLabels(): void {
-    const tx = getAutomationTarget(this.paramXId)
-    const ty = getAutomationTarget(this.paramYId)
+    const tx = this.findTarget(this.paramXId)
+    const ty = this.findTarget(this.paramYId)
     if (this.axisXEl) this.axisXEl.textContent = tx ? `← ${tx.label} →` : ''
     if (this.axisYEl) this.axisYEl.textContent = ty ? `← ${ty.label} →` : ''
   }
@@ -215,8 +220,8 @@ export class AutomationPad {
   }
 
   private applyPosition(pos: Point): void {
-    const targetX = getAutomationTarget(this.paramXId)
-    const targetY = getAutomationTarget(this.paramYId)
+    const targetX = this.findTarget(this.paramXId)
+    const targetY = this.findTarget(this.paramYId)
     if (!targetX || !targetY) return
     const xVal = targetX.min + pos.x * (targetX.max - targetX.min)
     const yVal = targetY.max - pos.y * (targetY.max - targetY.min)
@@ -361,6 +366,11 @@ export class AutomationPad {
   private setOutput(key: string, text: string): void {
     const el = this.container.querySelector(`[data-for="${key}"]`)
     if (el) el.textContent = text
+  }
+
+  /** Looks a target up by id against this instance's own targets, not the global default list. */
+  private findTarget(id: string): AutomationTarget | undefined {
+    return this.targets.find(t => t.id === id)
   }
 }
 
