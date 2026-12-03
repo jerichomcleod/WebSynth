@@ -31,7 +31,7 @@ export class MixerNode extends LGraphNode {
     this.addOutput('audio', 'audio')
   }
 
-  getAudioInput(slot: number): Tone.ToneAudioNode {
+  getAudioInput(slot = 0): Tone.InputNode {
     return this.channels[slot]
   }
 

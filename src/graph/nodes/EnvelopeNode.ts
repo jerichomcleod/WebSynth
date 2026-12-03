@@ -33,7 +33,7 @@ export class EnvelopeNode extends LGraphNode {
     this.addWidget('button', 'trigger release', undefined, () => this.env.triggerRelease())
   }
 
-  getAudioInput(): Tone.ToneAudioNode {
+  getAudioInput(): Tone.InputNode {
     return this.env
   }
 

@@ -1,14 +1,27 @@
 import type { LGraph, LGraphNode } from '@comfyorg/litegraph'
-import type { ToneAudioNode } from 'tone'
+import type { InputNode, ToneAudioNode } from 'tone'
 
-/** A node type that other nodes can wire audio into. */
+/**
+ * A node type that other nodes can wire audio into. Typed as ToneAudioNode
+ * specifically (narrower than Tone's own OutputNode union, which also
+ * allows a raw native AudioNode) because every node in this app wraps a
+ * real Tone object — and ToneAudioNode.connect() has a single overload
+ * accepting the full InputNode union, where a union return type here would
+ * make TypeScript try to satisfy AudioNode.connect()'s native-only overloads
+ * too.
+ */
 export interface AudioSourceNode {
   getAudioOutput(slot: number): ToneAudioNode
 }
 
-/** A node type that can receive audio from another node. */
+/**
+ * A node type that can receive audio from another node. The target can be a
+ * plain audio passthrough or a specific Param/Signal (e.g. a filter's
+ * frequency) — Web Audio sums multiple connections into the same Param, so
+ * a modulation input and a widget-set base value compose for free.
+ */
 export interface AudioSinkNode {
-  getAudioInput(slot: number): ToneAudioNode
+  getAudioInput(slot: number): InputNode
 }
 
 export function isAudioSource(node: LGraphNode): node is LGraphNode & AudioSourceNode {

@@ -22,7 +22,7 @@ export class PanNode extends LGraphNode {
     )
   }
 
-  getAudioInput(): Tone.ToneAudioNode {
+  getAudioInput(): Tone.InputNode {
     return this.panner
   }
 

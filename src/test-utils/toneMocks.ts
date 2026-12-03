@@ -95,6 +95,20 @@ export function createToneModuleMock() {
     Limiter: vi.fn().mockImplementation(function (threshold = -3) {
       return createToneNodeMock('Limiter', { threshold })
     }),
+    LFO: vi.fn().mockImplementation(function (frequency = 1, min = 0, max = 1) {
+      const node = createToneNodeMock('LFO', { frequency })
+      node.min = min
+      node.max = max
+      node.type = 'sine'
+      return node
+    }),
+    // Signal's `.value` is a getter/setter directly on the instance (unlike
+    // Filter/Oscillator, whose frequency/Q/etc are nested Param objects).
+    Signal: vi.fn().mockImplementation(function (value = 0) {
+      const node = createToneNodeMock('Signal')
+      node.value = value
+      return node
+    }),
     start: vi.fn().mockResolvedValue(undefined),
     getContext: vi.fn().mockReturnValue({ state: 'running' }),
   }

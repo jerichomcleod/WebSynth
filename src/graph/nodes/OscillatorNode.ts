@@ -15,6 +15,8 @@ export class OscillatorNode extends LGraphNode {
   constructor() {
     super('Oscillator')
     this.osc = new Tone.Oscillator(440, 'sine').start()
+    this.addInput('freq mod', 'audio')
+    this.addInput('vol mod', 'audio')
     this.addOutput('audio', 'audio')
     this.addWidget(
       'number',
@@ -34,6 +36,10 @@ export class OscillatorNode extends LGraphNode {
       },
       { values: WAVEFORMS },
     )
+  }
+
+  getAudioInput(slot = 0): Tone.InputNode {
+    return slot === 0 ? this.osc.frequency : this.osc.volume
   }
 
   getAudioOutput(): Tone.ToneAudioNode {

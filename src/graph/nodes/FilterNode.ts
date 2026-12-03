@@ -8,6 +8,7 @@ abstract class BaseFilterNode extends LGraphNode {
     super(title)
     this.filter = new Tone.Filter(defaultFreq, type)
     this.addInput('audio', 'audio')
+    this.addInput('freq mod', 'audio')
     this.addOutput('audio', 'audio')
     this.addWidget(
       'number',
@@ -29,8 +30,8 @@ abstract class BaseFilterNode extends LGraphNode {
     )
   }
 
-  getAudioInput(): Tone.ToneAudioNode {
-    return this.filter
+  getAudioInput(slot = 0): Tone.InputNode {
+    return slot === 0 ? this.filter : this.filter.frequency
   }
 
   getAudioOutput(): Tone.ToneAudioNode {

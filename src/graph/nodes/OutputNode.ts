@@ -13,7 +13,7 @@ export class OutputNode extends LGraphNode {
     this.addInput('audio', 'audio')
   }
 
-  getAudioInput(): Tone.ToneAudioNode {
+  getAudioInput(): Tone.InputNode {
     return this.limiter
   }
 
