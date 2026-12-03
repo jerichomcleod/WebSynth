@@ -11,26 +11,8 @@
       <h1>WebSynth</h1>
     </header>
 
-    <main>
-      <!-- Sound Designer Panel -->
-      <section id="sound-designer" class="panel">
-        <h2>Sound Designer</h2>
-        <div id="sound-designer-content"></div>
-      </section>
-
-      <!-- Piano Roll Panel -->
-      <section id="piano-roll-panel" class="panel">
-        <h2>Piano Roll</h2>
-        <div id="key-selector-container"></div>
-        <div id="piano-roll-editor"></div>
-        <div id="transport-container"></div>
-      </section>
-
-      <!-- Automation Panel -->
-      <section id="automation-panel" class="panel">
-        <h2>Automation</h2>
-        <div id="automation-container"></div>
-      </section>
+    <main id="graph-shell">
+      <canvas id="graph-canvas"></canvas>
     </main>
 
     <script type="module" src="/src/main.ts"></script>
