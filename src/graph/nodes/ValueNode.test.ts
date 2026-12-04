@@ -7,24 +7,38 @@ vi.mock('tone', async () => {
 
 const { SliderNode, KnobNode } = await import('./ValueNode')
 
+interface MouseWidget {
+  mouse(e: { type: string }, pos: [number, number], node: unknown): boolean
+}
+
 describe('ValueNode (Slider/Knob)', () => {
-  it('sets the underlying signal value from the value widget', () => {
+  it('sets the underlying signal value by dragging the slider widget', () => {
     const node = new SliderNode()
-    const valueWidget = node.widgets!.find(w => w.name === 'value')!
-    valueWidget.callback!(0.75)
-    expect((node.getAudioOutput() as unknown as { value: number }).value).toBe(0.75)
+    node.size = [200, 100]
+    const widget = node.widgets!.find(w => w.name === 'value') as unknown as MouseWidget
+
+    widget.mouse({ type: 'pointerdown' }, [196, 0], node)
+
+    expect((node.getAudioOutput() as unknown as { value: number }).value).toBeCloseTo(1, 5)
   })
 
-  it('updates the value widget\'s range when min/max widgets change', () => {
+  it("rescales the knob's output when the min/max widgets change", () => {
     const node = new KnobNode()
-    const valueWidget = node.widgets!.find(w => w.name === 'value')!
+    node.size = [200, 100]
+    const widget = node.widgets!.find(w => w.name === 'value') as unknown as MouseWidget
     const minWidget = node.widgets!.find(w => w.name === 'min')!
     const maxWidget = node.widgets!.find(w => w.name === 'max')!
 
     minWidget.callback!(-100)
     maxWidget.callback!(100)
 
-    expect(valueWidget.options?.min).toBe(-100)
-    expect(valueWidget.options?.max).toBe(100)
+    const startAngle = Math.PI * 0.6
+    widget.mouse(
+      { type: 'pointerdown' },
+      [100 + 19.5 * Math.cos(startAngle), 24.5 + 19.5 * Math.sin(startAngle)],
+      node,
+    )
+
+    expect((node.getAudioOutput() as unknown as { value: number }).value).toBeCloseTo(-100, 0)
   })
 })

@@ -11,7 +11,11 @@ const { VoiceRackNode } = await import('./VoiceRackNode')
 // Reaches into the private `voices` array via the same accessor pattern
 // used elsewhere in this suite for internals that have no public getter.
 function voicesOf(rack: InstanceType<typeof VoiceRackNode>) {
-  return (rack as unknown as { voices: { oscs: { frequency: { setValueAtTime: ReturnType<typeof vi.fn>; rampTo: ReturnType<typeof vi.fn> }; detune: { value: number }; type: string }[]; env: { triggerAttack: ReturnType<typeof vi.fn>; triggerRelease: ReturnType<typeof vi.fn> }; busyUntil: number }[] }).voices
+  return (rack as unknown as { voices: { oscs: { frequency: { setValueAtTime: ReturnType<typeof vi.fn>; rampTo: ReturnType<typeof vi.fn> }; detune: { value: number }; type: string }[]; env: { triggerAttack: ReturnType<typeof vi.fn>; triggerRelease: ReturnType<typeof vi.fn> }; filter: { frequency: unknown; Q: unknown }; busyUntil: number }[] }).voices
+}
+
+function modBusesOf(rack: InstanceType<typeof VoiceRackNode>) {
+  return (rack as unknown as { filterFreqMod: { connect: ReturnType<typeof vi.fn> }; filterQMod: { connect: ReturnType<typeof vi.fn> } })
 }
 
 describe('VoiceRackNode', () => {
@@ -75,5 +79,20 @@ describe('VoiceRackNode', () => {
     const voice = voicesOf(rack)[0]
     expect(voice.oscs[0].frequency.rampTo).toHaveBeenCalledWith(440, 0.5, 0)
     expect(voice.oscs[0].frequency.setValueAtTime).not.toHaveBeenCalled()
+  })
+
+  it('wires the filter freq/Q mod buses into every voice\'s filter, aligned to the filter widgets', () => {
+    const rack = new VoiceRackNode()
+    const { filterFreqMod, filterQMod } = modBusesOf(rack)
+    const voices = voicesOf(rack)
+    expect(voices).toHaveLength(8)
+    for (const voice of voices) {
+      expect(filterFreqMod.connect).toHaveBeenCalledWith(voice.filter.frequency)
+      expect(filterQMod.connect).toHaveBeenCalledWith(voice.filter.Q)
+    }
+    expect(rack.getAudioInput(1)).toBe(filterFreqMod)
+    expect(rack.getAudioInput(2)).toBe(filterQMod)
+    expect(rack.inputs[1].widget?.name).toBe('filter freq')
+    expect(rack.inputs[2].widget?.name).toBe('filter Q')
   })
 })

@@ -1,22 +1,19 @@
 import { LGraphNode } from '@comfyorg/litegraph'
 import * as Tone from 'tone'
-import { isNoteSink } from '../NoteSink'
+import { isNoteSink, isHeldNoteSink } from '../NoteSink'
 
 function midiToFrequency(note: number): number {
   return 440 * 2 ** ((note - 69) / 12)
 }
 
 /**
- * Drives connected NoteSink nodes (a Voice Rack) from a real MIDI
- * controller via the Web MIDI API, the same dispatch mechanism the Piano
- * Roll uses. MIDI's natural "note-on now, note-off whenever the key is
- * released" model doesn't fit NoteSink's fixed-duration noteOn() signature
- * (which the Piano Roll's fixed-duration steps already assume) — rather
- * than reworking Voice Rack's voice-tracking to support open-ended held
- * notes in this pass, each note-on dispatches with a configurable fixed
- * duration and real note-off events are currently ignored. Scoped this way
- * deliberately, not silently: proper legato/held-note support is a
- * follow-up, not something this claims to already do.
+ * Drives connected note-taking nodes from a real MIDI controller via the
+ * Web MIDI API, the same dispatch mechanism the Piano Roll uses. A
+ * HeldNoteSink target (Mono Voice Rack) gets real note-on/note-off pairs,
+ * so a held key genuinely sustains and legato/glide works. A plain
+ * NoteSink target (Voice Rack) has no notion of "held" — MIDI's real
+ * note-off is simply ignored for it, same as before, and its note-on
+ * dispatches with the configurable fixed `note length` instead.
  */
 export class MidiInNode extends LGraphNode {
   static override title = 'MIDI In'
@@ -63,10 +60,17 @@ export class MidiInNode extends LGraphNode {
     const status = data[0] & 0xf0
     const note = data[1]
     const velocity = data[2] / 127
+    const frequency = midiToFrequency(note)
+    const time = Tone.now()
+
     if (status === 0x90 && velocity > 0) {
-      const time = Tone.now()
       for (const target of this.getOutputNodes(0) ?? []) {
-        if (isNoteSink(target)) target.noteOn(midiToFrequency(note), velocity, time, this.noteLength)
+        if (isHeldNoteSink(target)) target.noteOn(frequency, velocity, time)
+        else if (isNoteSink(target)) target.noteOn(frequency, velocity, time, this.noteLength)
+      }
+    } else if (status === 0x80 || (status === 0x90 && velocity === 0)) {
+      for (const target of this.getOutputNodes(0) ?? []) {
+        if (isHeldNoteSink(target)) target.noteOff(frequency, time)
       }
     }
   }

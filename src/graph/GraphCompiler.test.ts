@@ -12,7 +12,9 @@ const { OutputNode } = await import('./nodes/OutputNode')
 const { MixerNode } = await import('./nodes/MixerNode')
 const { LfoNode } = await import('./nodes/LfoNode')
 const { SliderNode } = await import('./nodes/ValueNode')
+const { EnvelopeNode } = await import('./nodes/EnvelopeNode')
 const { GraphCompiler } = await import('./GraphCompiler')
+const { LGraphNode } = await import('@comfyorg/litegraph')
 
 describe('GraphCompiler', () => {
   beforeEach(() => {
@@ -109,5 +111,42 @@ describe('GraphCompiler', () => {
     slider.connect(0, osc, 1) // slot 1 = "vol mod"
 
     expect(slider.getAudioOutput().connect).toHaveBeenCalledWith(osc.getAudioInput(1))
+  })
+
+  it('does not wire a notes-type link as audio, even when both endpoint nodes also support audio', () => {
+    // A node can implement AudioSourceNode for one slot while having a plain
+    // 'notes'-type slot for another (e.g. a trigger output alongside an
+    // audio output) — isAudioSource/isAudioSink only say the node has *some*
+    // audio slot, so reconcile must still check this specific link's own
+    // socket types rather than wiring it as audio regardless. Envelope
+    // already has exactly this shape on the sink side (a real 'audio' input
+    // alongside its 'notes' gate input); this fake node supplies it on the
+    // source side, since no real node combines both after the Drum Rack
+    // rework left it a pure MIDI router with no audio slots at all.
+    const audioOut = { connect: vi.fn(), disconnect: vi.fn() }
+    class HybridSourceNode extends LGraphNode {
+      constructor() {
+        super('Hybrid Source')
+        this.addOutput('audio', 'audio')
+        this.addOutput('trig', 'notes')
+      }
+      getAudioOutput(): typeof audioOut {
+        return audioOut
+      }
+    }
+
+    const graph = new LGraph()
+    const hybrid = new HybridSourceNode()
+    const env = new EnvelopeNode()
+    graph.add(hybrid)
+    graph.add(env)
+    new GraphCompiler(graph)
+    vi.clearAllMocks()
+
+    const trigSlot = hybrid.outputs.findIndex(o => o.name === 'trig')
+    const gateSlot = env.inputs.findIndex(i => i.name === 'gate')
+    expect(() => hybrid.connect(trigSlot, env, gateSlot)).not.toThrow()
+
+    expect(hybrid.getAudioOutput().connect).not.toHaveBeenCalled()
   })
 })

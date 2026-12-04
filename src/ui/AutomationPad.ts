@@ -17,6 +17,16 @@ export type ValuesChangeCallback = (
   yValue: number,
 ) => void
 
+export interface AutomationPadState {
+  points: Point[]
+  closed: boolean
+  durationSec: number
+  phase: number
+  reverse: boolean
+  paramXId: string
+  paramYId: string
+}
+
 type DragState = {
   index: number
   moved: boolean
@@ -95,6 +105,30 @@ export class AutomationPad {
   /** Re-emits the current resting-state position — e.g. after a caller changes target ranges externally. */
   refresh(): void {
     this.refreshRestState()
+  }
+
+  getState(): AutomationPadState {
+    return {
+      points: this.path.getPoints(),
+      closed: this.path.isClosed(),
+      durationSec: this.durationSec,
+      phase: this.phase,
+      reverse: this.reverse,
+      paramXId: this.paramXId,
+      paramYId: this.paramYId,
+    }
+  }
+
+  /** Restores a saved path/playback state and rebuilds the DOM to match (same as a fresh `mount()`). */
+  setState(state: AutomationPadState): void {
+    this.path = new AutomationPath(state.points)
+    this.path.setClosed(state.closed)
+    this.durationSec = state.durationSec
+    this.phase = state.phase
+    this.reverse = state.reverse
+    this.paramXId = state.paramXId
+    this.paramYId = state.paramYId
+    this.mount()
   }
 
   setEnabled(enabled: boolean): void {

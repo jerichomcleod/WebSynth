@@ -66,6 +66,22 @@ export class GraphCompiler {
       const toNode = this.graph.getNodeById(link.target_id)
       if (!fromNode || !toNode) continue
       if (!isAudioSource(fromNode) || !isAudioSink(toNode)) continue
+      // During a patch load, links are parsed before nodes are even added
+      // (then reconciled once per node added), so a link can briefly name a
+      // slot a dynamic-output node (e.g. Control Surface) hasn't grown to
+      // yet. Guard against the resulting out-of-range getAudioOutput call
+      // rather than crashing mid-load — the next reconcile (explicitly
+      // triggered once loading finishes) picks it up correctly.
+      if (link.origin_slot >= fromNode.outputs.length) continue
+      if (link.target_slot >= toNode.inputs.length) continue
+      // A node can implement AudioSourceNode/AudioSinkNode while also having
+      // plain 'notes'-type slots for note dispatch (e.g. Drum Rack's audio
+      // output alongside its per-drum trigger outputs) — isAudioSource/Sink
+      // only say the node has *some* audio slot, not that *this* link's own
+      // slots are among them, so a note-type link still has to be excluded
+      // by its own socket type here, or it gets wired as if it were audio.
+      if (fromNode.outputs[link.origin_slot].type === 'notes') continue
+      if (toNode.inputs[link.target_slot].type === 'notes') continue
       fromNode.getAudioOutput(link.origin_slot).connect(toNode.getAudioInput(link.target_slot))
     }
   }

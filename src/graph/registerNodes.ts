@@ -11,11 +11,15 @@ import { SliderNode, KnobNode } from './nodes/ValueNode'
 import { ReverbNode, DelayNode, DistortionNode, ChorusNode, BitCrusherNode, FrequencyShifterNode } from './nodes/EffectNode'
 import { RecorderNode } from './nodes/RecorderNode'
 import { VoiceRackNode } from './nodes/VoiceRackNode'
+import { MonoVoiceRackNode } from './nodes/MonoVoiceRackNode'
 import { PianoRollNode } from './nodes/PianoRollNode'
 import { AutomationPadNode } from './nodes/AutomationPadNode'
 import { MidiInNode } from './nodes/MidiInNode'
 import { OscilloscopeNode } from './nodes/OscilloscopeNode'
 import { SampleHoldNode } from './nodes/SampleHoldNode'
+import { ControlSurfaceNode } from './nodes/ControlSurfaceNode'
+import { DrumRackNode } from './nodes/DrumRackNode'
+import { DrumSequencerNode } from './nodes/DrumSequencerNode'
 
 export function registerNodes(): void {
   LiteGraph.registerNodeType('source/oscillator', OscillatorNode)
@@ -26,6 +30,7 @@ export function registerNodes(): void {
   LiteGraph.registerNodeType('modulator/lfo', LfoNode)
   LiteGraph.registerNodeType('control/slider', SliderNode)
   LiteGraph.registerNodeType('control/knob', KnobNode)
+  LiteGraph.registerNodeType('control/surface', ControlSurfaceNode)
   LiteGraph.registerNodeType('mixing/mixer', MixerNode)
   LiteGraph.registerNodeType('mixing/pan', PanNode)
   LiteGraph.registerNodeType('io/output', OutputNode)
@@ -35,6 +40,7 @@ export function registerNodes(): void {
   LiteGraph.registerNodeType('effect/chorus', ChorusNode)
   LiteGraph.registerNodeType('io/save', RecorderNode)
   LiteGraph.registerNodeType('instrument/voice-rack', VoiceRackNode)
+  LiteGraph.registerNodeType('instrument/mono-voice-rack', MonoVoiceRackNode)
   LiteGraph.registerNodeType('sequencing/piano-roll', PianoRollNode)
   LiteGraph.registerNodeType('modulator/automation-pad', AutomationPadNode)
   LiteGraph.registerNodeType('sequencing/midi-in', MidiInNode)
@@ -42,4 +48,6 @@ export function registerNodes(): void {
   LiteGraph.registerNodeType('effect/frequency-shifter', FrequencyShifterNode)
   LiteGraph.registerNodeType('utility/oscilloscope', OscilloscopeNode)
   LiteGraph.registerNodeType('utility/sample-hold', SampleHoldNode)
+  LiteGraph.registerNodeType('instrument/drum-rack', DrumRackNode)
+  LiteGraph.registerNodeType('sequencing/drum-sequencer', DrumSequencerNode)
 }

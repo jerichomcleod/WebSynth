@@ -32,6 +32,8 @@ export interface ToneNodeMock {
   triggerAttack: ReturnType<typeof vi.fn>
   triggerRelease: ReturnType<typeof vi.fn>
   triggerAttackRelease: ReturnType<typeof vi.fn>
+  on: ReturnType<typeof vi.fn>
+  off: ReturnType<typeof vi.fn>
   [param: string]: unknown
 }
 
@@ -50,6 +52,8 @@ export function createToneNodeMock(
     triggerAttack: vi.fn(),
     triggerRelease: vi.fn(),
     triggerAttackRelease: vi.fn(),
+    on: vi.fn(),
+    off: vi.fn(),
   } as ToneNodeMock
   node.connect.mockReturnValue(node)
   node.disconnect.mockReturnValue(node)
@@ -69,13 +73,20 @@ export function createToneModuleMock() {
   // be used as constructors.
   return {
     Oscillator: vi.fn().mockImplementation(function (frequency = 440, type = 'sine') {
-      return createToneNodeMock('Oscillator', { frequency, type, detune: 0 })
+      return createToneNodeMock('Oscillator', { frequency, type, detune: 0, volume: 0 })
     }),
     Noise: vi.fn().mockImplementation(function (type = 'white') {
       return createToneNodeMock('Noise', { type })
     }),
     Filter: vi.fn().mockImplementation(function (frequency = 350, type = 'lowpass') {
-      return createToneNodeMock('Filter', { frequency, Q: 1, type })
+      const node = createToneNodeMock('Filter', { frequency, Q: 1, type })
+      // rolloff is a plain settable property on the real Tone.Filter, not a
+      // nested Param object, and real Tone.Filter defaults it to -12 even
+      // when the constructor isn't given one — matched here so code that
+      // reads it before any widget sets it (e.g. a response-curve preview)
+      // sees the same default it would against the real class.
+      node.rolloff = -12
+      return node
     }),
     // attack/decay/sustain/release are plain settable properties on the real
     // Tone.AmplitudeEnvelope, not nested Param objects like frequency/Q are
@@ -104,10 +115,11 @@ export function createToneModuleMock() {
       return createToneNodeMock('Limiter', { threshold })
     }),
     LFO: vi.fn().mockImplementation(function (frequency = 1, min = 0, max = 1) {
-      const node = createToneNodeMock('LFO', { frequency })
+      const node = createToneNodeMock('LFO', { frequency, amplitude: 1 })
       node.min = min
       node.max = max
       node.type = 'sine'
+      node.phase = 0
       return node
     }),
     // Signal's `.value` is a getter/setter directly on the instance (unlike
@@ -187,6 +199,8 @@ function createTransportMock() {
   transport.swing = 0
   transport.swingSubdivision = '16n'
   transport.state = 'stopped'
+  transport.PPQ = 192
+  transport.timeSignature = 4
   transport.start = vi.fn(() => { transport.state = 'started' })
   transport.stop = vi.fn(() => { transport.state = 'stopped' })
   return transport

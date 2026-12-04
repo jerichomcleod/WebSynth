@@ -26,7 +26,7 @@ describe('SampleHoldNode', () => {
     const slider = new SliderNode()
     vi.spyOn(node, 'getInputNode').mockReturnValue(slider)
 
-    slider.widgets!.find(w => w.name === 'value')!.callback!(0.42)
+    ;(slider.getAudioOutput() as unknown as { value: number }).value = 0.42
     sampleNow(node)
 
     expect((node.getAudioOutput() as unknown as { value: number }).value).toBe(0.42)

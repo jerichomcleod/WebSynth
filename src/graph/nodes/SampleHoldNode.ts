@@ -1,5 +1,6 @@
 import { LGraphNode } from '@comfyorg/litegraph'
 import * as Tone from 'tone'
+import { MOD_IN, CV_OUT } from '../modInput'
 
 /**
  * Classic modular sample & hold: at a fixed rate, reads whatever is
@@ -23,8 +24,8 @@ export class SampleHoldNode extends LGraphNode {
   constructor() {
     super('Sample & Hold')
     this.output = new Tone.Signal(0)
-    this.addInput('audio', 'audio')
-    this.addOutput('audio', 'audio')
+    this.addInput('in', MOD_IN)
+    this.addOutput('value', CV_OUT)
 
     this.loop = new Tone.Loop(() => this.sample(), 0.25).start(0)
     this.addWidget('number', 'rate', 4, (v: number) => {
