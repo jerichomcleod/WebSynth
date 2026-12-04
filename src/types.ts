@@ -131,6 +131,8 @@ export interface PlacedNote {
   startStep: number
   /** Duration in steps (min 1) */
   durationSteps: number
+  /** Note-on velocity (0-1), set from the piano roll's default-velocity control at placement time */
+  velocity: number
 }
 
 export interface Pattern {

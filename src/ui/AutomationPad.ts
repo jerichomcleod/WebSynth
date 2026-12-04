@@ -1,6 +1,6 @@
 import type { Point } from '../automation/Spline'
 import { AutomationPath } from '../automation/AutomationPath'
-import { AUTOMATION_TARGETS, getAutomationTarget } from '../automation/AutomationParams'
+import { AUTOMATION_TARGETS } from '../automation/AutomationParams'
 import type { AutomationTarget } from '../automation/AutomationParams'
 
 const DEFAULT_POINTS: Point[] = [{ x: 0.2, y: 0.8 }, { x: 0.8, y: 0.2 }]
@@ -16,6 +16,16 @@ export type ValuesChangeCallback = (
   paramYId: string,
   yValue: number,
 ) => void
+
+export interface AutomationPadState {
+  points: Point[]
+  closed: boolean
+  durationSec: number
+  phase: number
+  reverse: boolean
+  paramXId: string
+  paramYId: string
+}
 
 type DragState = {
   index: number
@@ -90,6 +100,35 @@ export class AutomationPad {
     this.renderPoints()
     this.updateAxisLabels()
     this.refreshRestState()
+  }
+
+  /** Re-emits the current resting-state position — e.g. after a caller changes target ranges externally. */
+  refresh(): void {
+    this.refreshRestState()
+  }
+
+  getState(): AutomationPadState {
+    return {
+      points: this.path.getPoints(),
+      closed: this.path.isClosed(),
+      durationSec: this.durationSec,
+      phase: this.phase,
+      reverse: this.reverse,
+      paramXId: this.paramXId,
+      paramYId: this.paramYId,
+    }
+  }
+
+  /** Restores a saved path/playback state and rebuilds the DOM to match (same as a fresh `mount()`). */
+  setState(state: AutomationPadState): void {
+    this.path = new AutomationPath(state.points)
+    this.path.setClosed(state.closed)
+    this.durationSec = state.durationSec
+    this.phase = state.phase
+    this.reverse = state.reverse
+    this.paramXId = state.paramXId
+    this.paramYId = state.paramYId
+    this.mount()
   }
 
   setEnabled(enabled: boolean): void {
@@ -196,8 +235,8 @@ export class AutomationPad {
   }
 
   private updateAxisLabels(): void {
-    const tx = getAutomationTarget(this.paramXId)
-    const ty = getAutomationTarget(this.paramYId)
+    const tx = this.findTarget(this.paramXId)
+    const ty = this.findTarget(this.paramYId)
     if (this.axisXEl) this.axisXEl.textContent = tx ? `← ${tx.label} →` : ''
     if (this.axisYEl) this.axisYEl.textContent = ty ? `← ${ty.label} →` : ''
   }
@@ -215,8 +254,8 @@ export class AutomationPad {
   }
 
   private applyPosition(pos: Point): void {
-    const targetX = getAutomationTarget(this.paramXId)
-    const targetY = getAutomationTarget(this.paramYId)
+    const targetX = this.findTarget(this.paramXId)
+    const targetY = this.findTarget(this.paramYId)
     if (!targetX || !targetY) return
     const xVal = targetX.min + pos.x * (targetX.max - targetX.min)
     const yVal = targetY.max - pos.y * (targetY.max - targetY.min)
@@ -361,6 +400,11 @@ export class AutomationPad {
   private setOutput(key: string, text: string): void {
     const el = this.container.querySelector(`[data-for="${key}"]`)
     if (el) el.textContent = text
+  }
+
+  /** Looks a target up by id against this instance's own targets, not the global default list. */
+  private findTarget(id: string): AutomationTarget | undefined {
+    return this.targets.find(t => t.id === id)
   }
 }
 

@@ -8,29 +8,26 @@
   </head>
   <body>
     <header>
-      <h1>WebSynth</h1>
+      <div class="header-row">
+        <h1>WebSynth</h1>
+        <div id="global-transport"></div>
+        <div id="patch-toolbar">
+          <button id="undo-btn" type="button" title="Undo (Ctrl/Cmd+Z)">Undo</button>
+          <button id="redo-btn" type="button" title="Redo (Ctrl/Cmd+Shift+Z)">Redo</button>
+          <button id="save-patch-btn" type="button">Save Patch</button>
+          <button id="load-patch-btn" type="button">Load Patch</button>
+          <button id="clear-patch-btn" type="button">Clear</button>
+          <input id="load-patch-input" type="file" accept="application/json" hidden />
+        </div>
+      </div>
     </header>
 
-    <main>
-      <!-- Sound Designer Panel -->
-      <section id="sound-designer" class="panel">
-        <h2>Sound Designer</h2>
-        <div id="sound-designer-content"></div>
-      </section>
-
-      <!-- Piano Roll Panel -->
-      <section id="piano-roll-panel" class="panel">
-        <h2>Piano Roll</h2>
-        <div id="key-selector-container"></div>
-        <div id="piano-roll-editor"></div>
-        <div id="transport-container"></div>
-      </section>
-
-      <!-- Automation Panel -->
-      <section id="automation-panel" class="panel">
-        <h2>Automation</h2>
-        <div id="automation-container"></div>
-      </section>
+    <main id="graph-shell">
+      <aside id="node-panel"></aside>
+      <div id="canvas-area">
+        <canvas id="graph-canvas"></canvas>
+        <canvas id="minimap-canvas" title="Click or drag to jump to that part of the patch"></canvas>
+      </div>
     </main>
 
     <script type="module" src="/src/main.ts"></script>

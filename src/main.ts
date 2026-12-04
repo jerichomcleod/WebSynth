@@ -1,220 +1,159 @@
-import { AudioEngine } from './audio/AudioEngine'
-import { EffectsChain } from './audio/EffectsChain'
-import { Exporter } from './audio/Exporter'
-import { Instrument } from './audio/Instrument'
-import { getScaleNotes } from './sequencer/KeyHelper'
-import { createPattern, getNotesAtStep } from './sequencer/Pattern'
-import { Sequencer } from './sequencer/Sequencer'
-import { SoundDesigner, DEFAULT_INSTRUMENT_CONFIG } from './ui/SoundDesigner'
-import { KeySelector } from './ui/KeySelector'
-import { PianoRollEditor } from './ui/PianoRollEditor'
-import { TransportBar } from './ui/TransportBar'
-import { AutomationPad } from './ui/AutomationPad'
-import type { InstrumentConfig, Pattern } from './types'
+import '@comfyorg/litegraph/style.css'
+import { LGraph, LGraphCanvas } from '@comfyorg/litegraph'
+import * as Tone from 'tone'
+import { registerNodes } from './graph/registerNodes'
+import { GraphCompiler } from './graph/GraphCompiler'
+import { fixAddNodeMenu } from './graph/fixAddNodeMenu'
+import { buildNodePanel } from './graph/NodePanel'
+import { Minimap } from './graph/Minimap'
+import { savePatch, loadPatch } from './graph/patchIO'
+import { installModInputVisibility } from './graph/modInputVisibility'
+import { installTitleButtons } from './graph/titleButtons'
+import { installGlobalTransport } from './graph/globalTransport'
+import { installAutosave, loadAutosave, saveAutosave } from './graph/autosave'
+import { installHistory, beginBatch, endBatch, undo, redo, canUndo, canRedo, onHistoryChange } from './graph/history'
 
-function mount() {
-  const engine = AudioEngine.getInstance()
-
-  // ─── Shared state ──────────────────────────────────────────────────────────
-  let instrumentConfig: InstrumentConfig = { ...DEFAULT_INSTRUMENT_CONFIG }
-  let pattern: Pattern = createPattern(2, 16)
-  let minOctave = 3
-  let maxOctave = 5
-
-  // Sequenced notes currently sounding (attack through release tail) — the
-  // automation pad ramps these live, in addition to updating the instrument
-  // config template that new notes will start from.
-  const activeVoices = new Set<Instrument>()
-
-  // ─── Effects chain (sits between instruments and masterGain) ───────────────
-  const effectsChain = new EffectsChain(
-    engine.context,
-    instrumentConfig.effects,
-    engine.masterGain,
-  )
-
-  // ─── Sound Designer ────────────────────────────────────────────────────────
-  const soundDesigner = new SoundDesigner(
-    document.getElementById('sound-designer-content')!,
-    instrumentConfig,
-  )
-  soundDesigner.setOnConfigChange(cfg => {
-    instrumentConfig = cfg
-    effectsChain.applyConfig(cfg.effects)
-  })
-
-  // ─── Key Selector ─────────────────────────────────────────────────────────
-  const keySelector = new KeySelector(document.getElementById('key-selector-container')!)
-
-  // ─── Piano Roll Editor ────────────────────────────────────────────────────
-  const editor = new PianoRollEditor(document.getElementById('piano-roll-editor')!)
-
-  function refreshNotes() {
-    const { root, scale } = keySelector.getState()
-    editor.setNotes(getScaleNotes(root, scale, minOctave, maxOctave))
+declare global {
+  interface CanvasRenderingContext2D {
+    start2D?(): void
   }
+}
 
-  editor.setOnNotePreview(note => {
-    void engine.resume().then(() => {
-      // Preview bypasses effects chain (direct to masterGain)
-      const inst = new Instrument(engine.context, engine.masterGain, instrumentConfig)
-      inst.noteOn(note.frequency)
-      setTimeout(() => inst.noteOff(), 500)
-    })
-  })
-  editor.setOnPatternChange(p => {
-    pattern = p
-    sequencer.setPattern(p)
-  })
-  editor.setOnOctaveUp(() => {
-    if (maxOctave < 8) { maxOctave++; keySelector.setOctaveRange(minOctave, maxOctave); refreshNotes() }
-  })
-  editor.setOnOctaveDown(() => {
-    if (minOctave > 0) { minOctave--; keySelector.setOctaveRange(minOctave, maxOctave); refreshNotes() }
-  })
-  editor.onOctaveShrinkTop = () => {
-    if (maxOctave > minOctave) { maxOctave--; keySelector.setOctaveRange(minOctave, maxOctave); refreshNotes() }
+// litegraph's drawFrontCanvas() only resets the canvas transform before
+// compositing its offscreen background buffer if `ctx.start2D` exists —
+// a non-standard method ComfyUI's own app shell installs, never shipped by
+// the standalone npm package. Harmless, cheap to provide; kept in case
+// other internal paths also check for it.
+if (!CanvasRenderingContext2D.prototype.start2D) {
+  CanvasRenderingContext2D.prototype.start2D = function (this: CanvasRenderingContext2D) {
+    this.save()
   }
-  editor.onOctaveShrinkBot = () => {
-    if (minOctave < maxOctave) { minOctave++; keySelector.setOctaveRange(minOctave, maxOctave); refreshNotes() }
-  }
+}
 
-  keySelector.setOnChange(() => { refreshNotes() })
+// The actual bug: drawFrontCanvas() composites bgcanvas onto the visible
+// canvas via `ctx.drawImage(bgcanvas, 0, 0, bgcanvas.width / devicePixelRatio,
+// bgcanvas.height / devicePixelRatio)` under an identity transform — but
+// resize() always keeps bgcanvas.width === canvas.width, and re-equalizes
+// them again on every background redraw. So on any devicePixelRatio > 1
+// display, that compositing step mathematically can only ever fill
+// 1/devicePixelRatio of the canvas, permanently — no resize() call can fix
+// it, since the ratio it depends on is one litegraph itself never allows to
+// exist. Forcing devicePixelRatio to report 1 sidesteps the whole retina
+// code path consistently (every other internal use of it reads the same
+// forced value), at the cost of non-retina-sharp rendering in the graph
+// editor specifically.
+Object.defineProperty(window, 'devicePixelRatio', { get: () => 1 })
 
-  // ─── Sequencer ────────────────────────────────────────────────────────────
-  const sequencer = new Sequencer(engine.context, pattern, (bar, step, scheduledTime) => {
-    const msUntilStep = (scheduledTime - engine.context.currentTime) * 1000
-    setTimeout(() => editor.advancePlayhead(bar, step), Math.max(0, msUntilStep))
+function mount(): void {
+  const canvasEl = document.getElementById('graph-canvas') as HTMLCanvasElement
+  const canvasArea = document.getElementById('canvas-area')!
+  const nodePanelEl = document.getElementById('node-panel')!
+  const minimapEl = document.getElementById('minimap-canvas') as HTMLCanvasElement
 
-    const absoluteStep = bar * pattern.stepsPerBar + step
-    const activeNotes = getNotesAtStep(pattern, absoluteStep)
+  // litegraph's own Delete/Backspace handling (processKey -> deleteSelected)
+  // is real and already wired to a keydown listener on the canvas element —
+  // but it calls canvas.focus() on click without ever setting tabIndex, so
+  // that focus() call silently does nothing on a plain <canvas> and the
+  // listener never fires. This is the one thing the embedding app needs to
+  // provide itself for it to actually work.
+  canvasEl.tabIndex = 0
 
-    for (const pn of activeNotes) {
-      if (pn.startStep !== absoluteStep) continue
-      // Full duration: attack+decay occur during note-on, sustain fills
-      // remaining time, release triggers at noteOff. Oscillators keep
-      // playing through the release until gain reaches true silence.
-      const durationSecs = pn.durationSteps * sequencer.stepDuration
-      const inst = new Instrument(engine.context, effectsChain.input, instrumentConfig)
-      activeVoices.add(inst)
-      inst.onEnded = () => activeVoices.delete(inst)
-      inst.noteOn(pn.note.frequency, scheduledTime)
-      inst.noteOff(scheduledTime + durationSecs)
+  registerNodes()
+  fixAddNodeMenu()
+  installModInputVisibility()
+  installTitleButtons()
+  const graph = new LGraph()
+  const canvas = new LGraphCanvas(canvasEl, graph)
+  const compiler = new GraphCompiler(graph)
+
+  // Restore whatever was on the canvas before the last refresh/crash *before*
+  // the global transport bar reads its initial bpm/time-signature values off
+  // Tone.Transport, so a restored tempo shows up there too, not just on the
+  // graph.
+  loadAutosave(graph, compiler)
+  installAutosave(graph)
+  // Must come after the restore above, so the restored patch becomes the
+  // starting baseline rather than being replayed as a few hundred spurious
+  // undo steps (one per node the restore itself adds).
+  installHistory(graph)
+
+  buildNodePanel(nodePanelEl, graph, canvas)
+
+  installGlobalTransport(document.getElementById('global-transport')!)
+
+  const saveBtn = document.getElementById('save-patch-btn') as HTMLButtonElement
+  const loadBtn = document.getElementById('load-patch-btn') as HTMLButtonElement
+  const loadInput = document.getElementById('load-patch-input') as HTMLInputElement
+  const clearBtn = document.getElementById('clear-patch-btn') as HTMLButtonElement
+  const undoBtn = document.getElementById('undo-btn') as HTMLButtonElement
+  const redoBtn = document.getElementById('redo-btn') as HTMLButtonElement
+  saveBtn.addEventListener('click', () => savePatch(graph))
+  loadBtn.addEventListener('click', () => loadInput.click())
+  loadInput.addEventListener('change', () => {
+    const file = loadInput.files?.[0]
+    if (file) {
+      // Loading replaces the whole graph node-by-node, which would otherwise
+      // leave a trail of spurious intermediate undo steps — bracket it as
+      // one step so a Load can itself be undone back to the prior patch.
+      beginBatch()
+      loadPatch(graph, compiler, file, () => endBatch(graph))
     }
+    loadInput.value = ''
   })
+  clearBtn.addEventListener('click', () => {
+    if (graph.nodes.length > 0 && !window.confirm('Clear the current patch? This cannot be undone.')) return
+    beginBatch()
+    graph.clear()
+    compiler.reconcile()
+    saveAutosave(graph)
+    endBatch(graph)
+  })
+  // Node types are only registered once at startup, but a node a user adds
+  // via the right-click menu doesn't change the panel's own content, so no
+  // further rebuild is needed here.
 
-  // ─── Export ───────────────────────────────────────────────────────────────
-  const exporter = new Exporter()
-
-  function startExport(): void {
-    void engine.resume().then(() => {
-      // Total duration = one full loop
-      const { bars, stepsPerBar } = pattern
-      const loopDurationMs = bars * stepsPerBar * sequencer.stepDuration * 1000
-      // Small buffer for release tails
-      const tailMs = 3000
-
-      const stream = engine.getDestinationStream()
-      exporter.startRecording(stream)
-      transportBar.setExporting(true)
-
-      sequencer.start()
-      transportBar.setPlaying(true)
-
-      setTimeout(() => {
-        sequencer.stop()
-        editor.clearPlayhead()
-        transportBar.setPlaying(false)
-
-        void exporter.stopRecording().then(blob => {
-          exporter.download(blob)
-          transportBar.setExporting(false)
-        })
-      }, loopDurationMs + tailMs)
-    })
+  function refreshUndoRedoButtons(): void {
+    undoBtn.disabled = !canUndo()
+    redoBtn.disabled = !canRedo()
   }
-
-  // ─── Transport Bar ────────────────────────────────────────────────────────
-  const transportBar = new TransportBar(
-    document.getElementById('transport-container')!,
-    { bpm: 120, bars: 2, stepsPerBar: 16 },
-  )
-  transportBar.setCallbacks({
-    onPlay: () => {
-      void engine.resume().then(() => {
-        sequencer.start()
-        transportBar.setPlaying(true)
-      })
-    },
-    onStop: () => {
-      sequencer.stop()
-      editor.clearPlayhead()
-      transportBar.setPlaying(false)
-    },
-    onBpmChange: bpm => sequencer.setBpm(bpm),
-    onBarsChange: bars => {
-      pattern = createPattern(bars, transportBar.getOptions().stepsPerBar)
-      editor.setPattern(pattern)
-      sequencer.setPattern(pattern)
-    },
-    onStepsChange: stepsPerBar => {
-      pattern = createPattern(transportBar.getOptions().bars, stepsPerBar)
-      editor.setPattern(pattern)
-      sequencer.setPattern(pattern)
-    },
-    onExport: startExport,
+  onHistoryChange(refreshUndoRedoButtons)
+  refreshUndoRedoButtons()
+  undoBtn.addEventListener('click', () => {
+    undo(graph, compiler)
+    saveAutosave(graph)
+  })
+  redoBtn.addEventListener('click', () => {
+    redo(graph, compiler)
+    saveAutosave(graph)
+  })
+  window.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyZ') return
+    // Don't hijack native text-field undo (e.g. typing in the BPM input).
+    const active = document.activeElement
+    if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return
+    e.preventDefault()
+    if (e.shiftKey) redoBtn.click()
+    else undoBtn.click()
   })
 
-  // ─── Automation Pad ───────────────────────────────────────────────────────
-  const automationPad = new AutomationPad(document.getElementById('automation-container')!)
+  const minimapRect = minimapEl.getBoundingClientRect()
+  minimapEl.width = minimapRect.width
+  minimapEl.height = minimapRect.height
+  const minimap = new Minimap(minimapEl, graph, canvas)
+  minimap.start()
 
-  function applyAutomatedParam(id: string, value: number): void {
-    if (id === 'master-volume') {
-      // Shared, persistent node — already continuously live.
-      engine.setMasterVolume(value)
-      return
-    }
-    // Keeps the Sound Designer's template in sync for the *next* note...
-    soundDesigner.setAutomatedValue(id, value)
-    // ...and ramps every currently-sounding voice's live params right now.
-    for (const voice of activeVoices) voice.setLiveParam(id, value)
+  function resize(): void {
+    canvas.resize(canvasArea.clientWidth, canvasArea.clientHeight)
   }
+  window.addEventListener('resize', resize)
+  resize()
 
-  automationPad.setOnValuesChange((paramXId, xValue, paramYId, yValue) => {
-    applyAutomatedParam(paramXId, xValue)
-    applyAutomatedParam(paramYId, yValue)
-  })
+  canvas.startRendering()
+  graph.start()
 
-  // ─── Keyboard shortcuts ───────────────────────────────────────────────────
-  document.addEventListener('keydown', (e: KeyboardEvent) => {
-    // Ignore when typing in an input
-    const tag = (e.target as HTMLElement).tagName
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return
-
-    if (e.code === 'Space') {
-      e.preventDefault()
-      if (sequencer.isPlaying) {
-        sequencer.stop()
-        editor.clearPlayhead()
-        transportBar.setPlaying(false)
-      } else {
-        void engine.resume().then(() => {
-          sequencer.start()
-          transportBar.setPlaying(true)
-        })
-      }
-    }
-  })
-
-  // ─── Mount ────────────────────────────────────────────────────────────────
-  soundDesigner.mount()
-  keySelector.mount()
-  editor.mount()
-  transportBar.mount()
-  automationPad.mount()
-
-  refreshNotes()
-  editor.setPattern(pattern)
+  // Browser autoplay policy: the real AudioContext can only start from a
+  // user gesture, so kick it off on the first interaction with the canvas.
+  canvasEl.addEventListener('pointerdown', () => void Tone.start(), { once: true })
 }
 
 mount()

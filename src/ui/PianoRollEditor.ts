@@ -26,8 +26,17 @@ type ResizeDrag = {
 
 type DragState = PlaceDrag | ResizeDrag
 
+export interface PianoRollEditorOptions {
+  /** Hides the octave +/- controls — meaningless for a fixed-row grid like a drum pad. Defaults to true. */
+  showOctaveControls?: boolean
+  /** Unit label shown after each row's `frequency` value in its hover tooltip. Pass '' to show a bare number with no unit — e.g. a fixed note-number id rather than a real pitch in Hz. Defaults to 'Hz'. */
+  frequencyUnit?: string
+}
+
 export class PianoRollEditor {
   private container: HTMLElement
+  private readonly showOctaveControls: boolean
+  private readonly frequencyUnit: string
   /** Scale notes sorted high→low (top of grid = highest pitch) */
   private scaleNotes: NoteEvent[] = []
   private pattern: Pattern | null = null
@@ -36,6 +45,7 @@ export class PianoRollEditor {
   private onOctaveUp?: () => void
   private onOctaveDown?: () => void
   private dragState: DragState | null = null
+  private defaultVelocity = 0.8
 
   private keysEl: HTMLElement | null = null
   private gridScrollEl: HTMLElement | null = null
@@ -43,14 +53,17 @@ export class PianoRollEditor {
   private notesLayerEl: HTMLElement | null = null
   private playheadEl: HTMLElement | null = null
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, options: PianoRollEditorOptions = {}) {
     this.container = container
+    this.showOctaveControls = options.showOctaveControls ?? true
+    this.frequencyUnit = options.frequencyUnit ?? 'Hz'
   }
 
   setOnPatternChange(cb: PatternChangeCallback): void { this.onChange = cb }
   setOnNotePreview(cb: NotePreviewCallback): void { this.onPreview = cb }
   setOnOctaveUp(cb: () => void): void { this.onOctaveUp = cb }
   setOnOctaveDown(cb: () => void): void { this.onOctaveDown = cb }
+  setDefaultVelocity(v: number): void { this.defaultVelocity = Math.max(0, Math.min(1, v)) }
 
   setNotes(notes: NoteEvent[]): void {
     this.scaleNotes = [...notes].sort((a, b) => b.midi - a.midi)
@@ -71,10 +84,12 @@ export class PianoRollEditor {
   mount(): void {
     this.container.innerHTML = `
       <div class="pre-wrap">
-        <div class="pre-oct-bar pre-oct-top">
+        ${this.showOctaveControls ? `<div class="pre-oct-bar pre-oct-top">
           <button class="pre-oct-btn" data-action="oct-up" title="Add octave above">▲ Oct</button>
           <button class="pre-oct-btn pre-oct-shrink" data-action="oct-shrink-top" title="Remove top octave">−</button>
-        </div>
+          <button class="pre-oct-btn" data-action="oct-down" title="Add octave below">▼ Oct</button>
+          <button class="pre-oct-btn pre-oct-shrink" data-action="oct-shrink-bot" title="Remove bottom octave">−</button>
+        </div>` : ''}
         <div class="pre-editor">
           <div class="pre-keys" data-region="keys"></div>
           <div class="pre-grid-scroll" data-region="grid-scroll">
@@ -84,10 +99,6 @@ export class PianoRollEditor {
               <div class="pre-playhead" data-region="playhead"></div>
             </div>
           </div>
-        </div>
-        <div class="pre-oct-bar pre-oct-bottom">
-          <button class="pre-oct-btn pre-oct-shrink" data-action="oct-shrink-bot" title="Remove bottom octave">−</button>
-          <button class="pre-oct-btn" data-action="oct-down" title="Add octave below">▼ Oct</button>
         </div>
       </div>
     `
@@ -144,7 +155,7 @@ export class PianoRollEditor {
           class="pre-key-row${isSharp ? ' sharp' : ''}"
           data-midi="${n.midi}"
           style="height:${ROW_HEIGHT}px;min-height:${ROW_HEIGHT}px"
-          title="${n.note} — ${n.frequency.toFixed(1)} Hz">
+          title="${n.note} — ${this.frequencyUnit ? `${n.frequency.toFixed(1)} ${this.frequencyUnit}` : Math.round(n.frequency)}">
           <span class="pre-key-label">${n.note}</span>
         </div>`
       })
@@ -321,6 +332,7 @@ export class PianoRollEditor {
         this.dragState.note,
         this.dragState.startCol,
         this.dragState.currentDuration,
+        this.defaultVelocity,
       )
       this.renderNotes()
       this.onChange?.(this.pattern)
